@@ -362,6 +362,46 @@ python tests/run_tests.py
 * Ajustes de configuración, cargas y análisis de benchmarks para la comparación con FastAPI y Flask.
 * Nuevas pruebas de protocolo, CRUD y selección del motor. El rendimiento de estas mejoras y su consumo de recursos aún requieren validación en AWS.
 
+### Historial de commits
+
+Registro de los 28 commits existentes hasta `4bf1252`, con sus mensajes originales y fechas de Git. Los mensajes antiguos se conservan literalmente.
+
+<details>
+<summary>Ver historial completo</summary>
+
+| Fecha | Commit | Mensaje |
+|---|---|---|
+| 2026-12-02 | `4bf1252` | feat: optimizar APY y actualizar benchmarks |
+| 2026-11-23 | `82d754b` | fix(core): enable multithreaded worker pool, configurable threads in server/generator, thread-safe db sessions, and benchmark parity |
+| 2026-11-20 | `16d8b3f` | fix(core): corregir fugas de sockets, parseo seguro de body PUT/PATCH y anadir suite reproducible de benchmarks |
+| 2026-11-06 | `56025e9` | docs: corregir sintaxis mermaid en diagrama de arquitectura |
+| 2026-11-06 | `75c47ec` | docs: actualizar readme con rutas dinamicas, middlewares, empaquetado y suite de pruebas |
+| 2026-11-06 | `1da9ba7` | feat: implementar empaquetado pyproject.toml, rutas dinamicas y pipeline de middleware |
+| 2026-11-06 | `cd33453` | perf(http): anadir soporte keep-alive, serializador rapido con fallback y parseo robusto de query params |
+| 2026-11-06 | `b932458` | ci: anadir flujo de integracion continua con GitHub Actions y badge en README |
+| 2026-11-06 | `d00f516` | feat(openapi): migrar generador de documentacion a OpenAPI 3.0.3 y anadir pruebas |
+| 2026-11-06 | `ead3d37` | perf(generator): optimizar reflexion N+1, silenciar echo en SQLAlchemy y anadir soporte nativo de SQLite |
+| 2026-11-06 | `ce337d8` | test(generator): agregar pruebas automatizadas para tipos SQL y reflexion CRUD con SQLite |
+| 2026-11-06 | `b6c0922` | fix(http): normalizar cabeceras CORS, terminadores CRLF y codigos de estado conforme a RFC 7230 |
+| 2026-11-06 | `9d207af` | fix(protocol): mejorar resiliencia ante peticiones HTTP malformadas en get_url (CWE-20) |
+| 2026-11-06 | `ebc41a9` | fix(security): mitigar path traversal en htdocs con validacion canonica de rutas (CWE-22) |
+| 2026-11-06 | `c413a6b` | fix(router): aislar colecciones de rutas por instancia y agregar pruebas de router |
+| 2026-11-06 | `fa913ae` | docs: actualizar cita bibliografica situando al Dr. Herman Geovany Ayala como primer autor |
+| 2026-11-06 | `7185c9e` | docs: agregar seccion de como citar en formato APA y BibTeX |
+| 2026-11-06 | `6cb12ac` | docs: actualizar README con especificaciones de servidores, estilo de oracion y nuevo formato de colaboradores |
+| 2026-11-05 | `ff24695` | feat: Initial release of APY Micro-Framework with complete documentation, clean environment setup, and author credits |
+| 2024-11-12 | `d93f51f` | SI |
+| 2024-11-11 | `33ea090` | SI |
+| 2024-11-11 | `62b3251` | SI |
+| 2024-05-24 | `864690a` | FINALLY |
+| 2024-04-29 | `594aa6e` | CASICASI |
+| 2024-04-22 | `12e28f6` | ASDA |
+| 2024-02-26 | `a1dad9f` | ASIES |
+| 2024-02-26 | `55ef1d7` | SI |
+| 2023-12-27 | `40af9b3` | First commit |
+
+</details>
+
 ---
 
 ## 👥 Equipo de investigación y colaboradores
