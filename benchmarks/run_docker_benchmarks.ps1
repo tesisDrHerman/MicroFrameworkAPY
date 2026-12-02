@@ -107,7 +107,7 @@ function Run-ContainerSuite($Fw, $Service, $Container, $Port) {
 
     foreach ($Vus in $VusList) {
         for ($Run = 1; $Run -le $Runs; $Run++) {
-            $tag = "${Fw}_crud_${Vus}vu_run${Run}"
+            $tag = "${Fw}_crud_full_${Vus}vu_run${Run}"
             Write-Host "[E2+E3] $tag"
             $mon = Start-Process -FilePath "python" -ArgumentList "benchmarks\monitor_docker_stats.py $Container ${ResultsDir}/${tag}_res.csv 215" -PassThru -NoNewWindow
             docker run --rm --network bench_net `

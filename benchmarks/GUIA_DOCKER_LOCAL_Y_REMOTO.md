@@ -1,7 +1,9 @@
 # Guía de Ejecución con Docker Compose (MySQL 8 / PostgreSQL 16)
 ## Entorno Local y Remoto (Oracle Cloud) — MicroFrameworkAPY v1.0.0
 
-Este paquete incluye **Docker Compose preconfigurado** con perfiles independientes para **MySQL 8.0** y **PostgreSQL 16**, límites fijos de CPU y RAM (`2 vCPU / 1 GB RAM` por servidor de API; `2 vCPU / 2 GB RAM` para la BD), imagen unificada Python 3.11 (`Dockerfile.bench`) y contenedor oficial `grafana/k6:latest` (no requiere instalar k6 ni Python localmente).
+Este paquete incluye **Docker Compose preconfigurado** con perfiles independientes para **MySQL 8.0** y **PostgreSQL 16**. Para reproducir el experimento remoto usa MySQL 8.0 también en local. Los límites son 1 CPU y 400 MB por servidor API, y 1 CPU y 450 MB para la base de datos. Incluye una imagen Python 3.11 y el contenedor oficial `grafana/k6:latest`.
+
+El escenario CRUD crea, consulta, actualiza con `PUT`, modifica parcialmente con `PATCH` y elimina cada orden, verificando los estados y valores devueltos. Los resultados se identifican como `crud_full`; los niveles de k6 siguen siendo 50, 100 y 200 VUs, con cada servidor configurado a un hilo.
 
 ---
 

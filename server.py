@@ -8,6 +8,11 @@ try:
             return orjson.dumps(data, option=orjson.OPT_NON_STR_KEYS).decode('utf-8')
         except Exception:
             return std_json.dumps(data, default=str)
+    def json_dumps_bytes(data) -> bytes:
+        try:
+            return orjson.dumps(data, option=orjson.OPT_NON_STR_KEYS)
+        except Exception:
+            return std_json.dumps(data, default=str).encode('utf-8')
     def json_loads(data):
         return orjson.loads(data)
 except ImportError:
@@ -19,6 +24,8 @@ except ImportError:
         import json as std_json
         json_dumps = std_json.dumps
         json_loads = std_json.loads
+    def json_dumps_bytes(data) -> bytes:
+        return json_dumps(data).encode('utf-8')
 
 import json
 import os
@@ -34,7 +41,23 @@ from multiprocessing.sharedctypes import Value
 import asyncio
 import time
 import sys
+from urllib.parse import parse_qs, unquote
 from swagger import Swagger
+
+_SIG_CACHE = {}
+
+
+def _sig_params(fn):
+    """Parametros de la firma de fn, calculados una sola vez por funcion registrada."""
+    try:
+        return _SIG_CACHE[fn]
+    except (KeyError, TypeError):
+        params = list(signature(fn).parameters.values())
+        try:
+            _SIG_CACHE[fn] = params
+        except TypeError:
+            pass
+        return params
 
 
 # from swagger_ui_bundle import swagger_ui_path
@@ -417,13 +440,22 @@ class Server():
     ]
     MAX_REQUEST_SIZE = 0.25
 
+    _BASE_CACHE = {}
+
     @staticmethod
     def safe_static_path(base_dir: str, requested_file: str):
         if not requested_file or "\x00" in requested_file:
             return None
-        if not os.path.isabs(base_dir):
-            base_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), base_dir)
-        base_canonical = os.path.realpath(base_dir)
+        base_canonical = Server._BASE_CACHE.get(base_dir)
+        if base_canonical is None:
+            abs_base = base_dir
+            if not os.path.isabs(abs_base):
+                abs_base = os.path.join(os.path.dirname(os.path.abspath(__file__)), abs_base)
+            base_canonical = os.path.realpath(abs_base)
+            Server._BASE_CACHE[base_dir] = base_canonical
+        # Descarte rapido: si el archivo no existe no hace falta resolver enlaces simbolicos
+        if not os.path.isfile(os.path.join(base_canonical, requested_file)):
+            return None
         target = os.path.realpath(os.path.join(base_canonical, requested_file))
         try:
             common = os.path.commonpath([base_canonical, target])
@@ -477,29 +509,28 @@ class Server():
     def add_middleware(self, middleware: BaseMiddleware):
         self.middlewares.append(middleware)
 
+    _CORS_HEADERS = (b"Access-Control-Allow-Origin: *\r\n"
+                     b"Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, PATCH\r\n"
+                     b"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+                     b"Access-Control-Max-Age: 86400\r\n")
+    _HEAD_KEEP_ALIVE = b"Connection: keep-alive\r\n"
+    _HEAD_CLOSE = b"Connection: close\r\n"
+    _KEEP_ALIVE_PARAMS = b"Keep-Alive: timeout=5, max=1000\r\n"
+
     # SE ENCARGA DE ENVIAR LA RESPUESTA AL CLIENTE
     def sender(self, s: socket, body: str, status: [], keep_alive: bool = False):
         try:
-            body_raw = json_dumps(body)
-            raw_bytes = body_raw.encode('utf-8') if isinstance(body_raw, str) else body_raw
-            headers = {
-                'Content-Type': 'application/json; charset=UTF-8',
-                'Content-Length': len(raw_bytes),
-                'Connection': 'keep-alive' if keep_alive else 'close',
-                "Access-Control-Allow-Origin": "*",
-                "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS, PATCH",
-                "Access-Control-Allow-Headers": "Content-Type, Authorization",
-                "Access-Control-Max-Age": "86400"
-            }
-            if keep_alive:
-                headers['Keep-Alive'] = 'timeout=5, max=1000'
-            headers_raw = '\r\n'.join('%s: %s' % (k, v) for k, v in headers.items()) + '\r\n\r\n'
-            response_proto = b'HTTP/1.1'
-            response_status = status[0]
-            response_status_text = status[1]
-            s.send(b'%s %s %s\r\n' % (response_proto, response_status, response_status_text))
-            s.send(bytes(headers_raw, 'utf-8'))
-            s.send(raw_bytes)
+            raw_bytes = json_dumps_bytes(body)
+            response = b''.join((
+                b'HTTP/1.1 ', status[0], b' ', status[1], b'\r\n'
+                b'Content-Type: application/json; charset=UTF-8\r\n'
+                b'Content-Length: ', str(len(raw_bytes)).encode('ascii'), b'\r\n',
+                self._HEAD_KEEP_ALIVE if keep_alive else self._HEAD_CLOSE,
+                self._CORS_HEADERS,
+                self._KEEP_ALIVE_PARAMS if keep_alive else b'',
+                b'\r\n',
+                raw_bytes))
+            s.sendall(response)
         except Exception as err:
             print("SENDER ERROR:", err)
 
@@ -541,8 +572,12 @@ class Server():
         try:
             conn, addr = sock.accept()
             conn.setblocking(True)
+            try:
+                conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
             data = types.SimpleNamespace(addr=addr, inb=b"", outb=b"")
-            events = selectors.EVENT_READ | selectors.EVENT_WRITE
+            events = selectors.EVENT_READ
             self.sel.register(conn, events, data=data)
         except Exception as err:
             print(err)
@@ -552,16 +587,16 @@ class Server():
 
     def get_msg_len(self, recv_data):
         try:
-            header_type = str(recv_data, 'UTF8')[0:7]
-            header_type = header_type[:header_type.find(' ')]
-            msg_size = 0
-            if header_type in self.request_types:
-                headers = str(recv_data, 'UTF8').replace('\n', '').replace(' ', '').split("\r")
-                for i in headers:
-                    if 'Content-Length' in i:
-                        data = i.split(":")
-                        return data[1]
-            return None
+            sp = recv_data.find(b' ', 0, 8)
+            if sp <= 0 or recv_data[:sp].decode('ascii', 'ignore') not in self.request_types:
+                return None
+            lowered = recv_data.lower()
+            start = lowered.find(b'content-length:')
+            if start < 0:
+                return None
+            start += 15
+            end = lowered.find(b'\r', start)
+            return (lowered[start:end] if end >= 0 else lowered[start:]).strip().decode('ascii')
         except Exception as err:
             print(err)
             return None
@@ -610,11 +645,11 @@ class Server():
                         return
                 # A PARTIR DE AQUI SI JALA
                 str_recv_data = str(recv_data, 'UTF8')
-                raw = str_recv_data.split("\r\n\r\n")
+                raw = str_recv_data.split("\r\n\r\n", 1)
                 if (str_recv_data != ''):
-                    # Deteccion de soporte Keep-Alive
+                    # Deteccion de soporte Keep-Alive (solo en las cabeceras)
                     keep_alive = False
-                    lower_data = str_recv_data.lower()
+                    lower_data = raw[0].lower()
                     if "connection: keep-alive" in lower_data:
                         keep_alive = True
                     elif "connection: close" in lower_data:
@@ -654,7 +689,7 @@ class Server():
     def _worker_handle_request(self, sock, rtype, params, keep_alive, data_dict):
         try:
             suburl = self.get_url(params)
-            safe_file = self.safe_static_path("htdocs", suburl[0])
+            safe_file = None if self._is_api_route(suburl[0]) else self.safe_static_path("htdocs", suburl[0])
             if suburl[0] not in self.__METHODS.page_urls and not safe_file:
                 run, status = self.handle_request(rtype, suburl, params)
                 if run == "OPTIONS":
@@ -710,7 +745,7 @@ class Server():
     def _worker_handle_request_sync(self, sock, rtype, params, keep_alive, data_dict):
         try:
             suburl = self.get_url(params)
-            safe_file = self.safe_static_path("htdocs", suburl[0])
+            safe_file = None if self._is_api_route(suburl[0]) else self.safe_static_path("htdocs", suburl[0])
             if suburl[0] not in self.__METHODS.page_urls and not safe_file:
                 run, status = self.handle_request(rtype, suburl, params)
                 if run == "OPTIONS":
@@ -770,6 +805,11 @@ class Server():
             print(err)
 
     # MANEJA LA LLAMADA A EL METODO ESPECIFICADO EN LA URL Y SU ESTATUS
+    def _is_api_route(self, path):
+        m = self.__METHODS
+        return (path in m.get_methods or path in m.post_methods or path in m.put_methods
+                or path in m.delete_methods or path in m.patch_methods)
+
     def handle_request(self, rtype, suburl, params):
         run = None
         status = None
@@ -782,7 +822,7 @@ class Server():
         try:
             if suburl[0] == self.__DOCS_URL:
                 return open(suburl[0]).read(), self.status_codes.http_201(), 0
-            if os.path.isfile("htdocs/" + suburl[0]):
+            if not self._is_api_route(suburl[0]) and os.path.isfile("htdocs/" + suburl[0]):
                 return open("htdocs/" + suburl[0]).read(), self.status_codes.http_201(), 0
             # AGREGAR CAPACIDAD PARA INCLUIR CUALQUIER HTML
             if len(suburl[0]) > 1:
@@ -823,7 +863,7 @@ class Server():
                         return "'" + suburl[0] + "' Not found", self.status_codes.http_404()
                     fn = self.__METHODS.post_methods[suburl[0]]
                     try:
-                        sig_params = list(signature(fn).parameters.values())
+                        sig_params = _sig_params(fn)
                         if len(sig_params) == 0:
                             run, status = fn()
                         else:
@@ -846,7 +886,7 @@ class Server():
                                               request=raw_body,
                                               meta=meta) or {}
                     try:
-                        sig_params = list(signature(fn).parameters.values())
+                        sig_params = _sig_params(fn)
                         if len(sig_params) == 0:
                             run, status = fn()
                         elif len(sig_params) == 1 and not args:
@@ -892,7 +932,7 @@ class Server():
                                               request=raw_body,
                                               meta=meta) or {}
                     try:
-                        sig_params = list(signature(fn).parameters.values())
+                        sig_params = _sig_params(fn)
                         if len(sig_params) == 0:
                             run, status = fn()
                         elif len(sig_params) == 1 and not args:
@@ -914,23 +954,46 @@ class Server():
             print("ERROR " + str(err))
             return err, self.status_codes.http_400()
 
+    _META_KINDS = {}
+
+    @classmethod
+    def _meta_plan(cls, meta):
+        """Convierte meta en [(nombre, tipo)] una sola vez por lista de metadatos registrada."""
+        cached = cls._META_KINDS.get(id(meta))
+        if cached is not None and cached[0] is meta:
+            return cached[1]
+        plan = []
+        for arg in meta:
+            arg_type = str(arg['type'])
+            if 'int' in arg_type:
+                kind = 'int'
+            elif 'float' in arg_type:
+                kind = 'float'
+            elif 'bool' in arg_type:
+                kind = 'bool'
+            elif 'str' in arg_type:
+                kind = 'str'
+            else:
+                kind = 'other'
+            plan.append((str(arg['name']), kind))
+        if len(cls._META_KINDS) < 4096:
+            cls._META_KINDS[id(meta)] = (meta, plan)
+        return plan
+
     def url_paramters(self, params: str, function, meta, request: str = ""):
         try:
-            from urllib.parse import parse_qs, unquote
-            parsed_query = parse_qs(params, keep_blank_values=True)
+            parsed_query = parse_qs(params, keep_blank_values=True) if params else {}
             data = {}
-            for arg in meta:
-                arg_name = str(arg['name'])
-                arg_type = str(arg['type'])
+            for arg_name, kind in self._meta_plan(meta):
                 if arg_name in parsed_query:
                     raw_val = parsed_query[arg_name][0]
-                    if 'int' in arg_type:
+                    if kind == 'int':
                         data[arg_name] = int(raw_val)
-                    elif 'float' in arg_type:
+                    elif kind == 'float':
                         data[arg_name] = float(raw_val)
-                    elif 'bool' in arg_type:
+                    elif kind == 'bool':
                         data[arg_name] = raw_val.lower() in ('true', '1', 'yes', 't')
-                    elif 'str' in arg_type:
+                    elif kind == 'str':
                         data[arg_name] = unquote(raw_val).replace("'", "")
                     else:
                         data[arg_name] = self.guess_type(raw_val)
@@ -971,24 +1034,13 @@ class Server():
 
     def request_constructor(self, port: str, raw: list):
         try:
+            head = raw[0]
+            method = head[:head.find(" ")] if " " in head[:8] else head[:7]
             body = raw[1] if len(raw) > 1 else ""
-            if "POST" in raw[0]:
-                full_raw = [raw[0], body]
-                return "POST", full_raw
-            if "GET" in raw[0]:
-                return "GET", [raw[0]]
-            if "PATCH" in raw[0]:
-                full_raw = [raw[0], body]
-                return "PATCH", full_raw
-            if "DELETE" in raw[0]:
-                return "DELETE", [raw[0]]
-            if "PUT" in raw[0]:
-                full_raw = [raw[0], body]
-                return "PUT", full_raw
-            if "HEAD" in raw[0]:
-                return "HEAD", [raw[0]]
-            if "OPTIONS" in raw[0]:
-                return "OPTIONS", [raw[0]]
+            if method in ("POST", "PATCH", "PUT"):
+                return method, [head, body]
+            if method in ("GET", "DELETE", "HEAD", "OPTIONS"):
+                return method, [head]
         except Exception as err:
             print(err)
 
@@ -1017,7 +1069,11 @@ class Server():
             print(err)
 
     # MANEJADOR DE LAS PETICIONES
-    def run(self, threads: int = None, ask_for_threads: bool = False):
+    def run(self, threads: int = None, ask_for_threads: bool = False, engine: str = "selector"):
+        if engine not in ("selector", "async-http"):
+            raise ValueError(f"Unknown HTTP engine: {engine}")
+        if engine == "async-http":
+            from server_async import run_async_http
         try:
             if threads is not None:
                 self.set_threads(threads)
@@ -1058,6 +1114,9 @@ class Server():
                          + len(self.__METHODS.put_methods) + len(self.__METHODS.delete_methods)
                          + len(self.__METHODS.patch_methods))
                 print(str(total)+" GENERATED METHODS")
+            if engine == "async-http":
+                run_async_http(self, self.__HOST, self.__PORT)
+                return
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 if sys.platform != 'win32':
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -1071,7 +1130,7 @@ class Server():
                             try:
                                 rearm_sock, rearm_data = self.rearm_queue.get_nowait()
                                 data = types.SimpleNamespace(addr=rearm_data['addr'], inb=b"", outb=b"")
-                                self.sel.register(rearm_sock, selectors.EVENT_READ | selectors.EVENT_WRITE, data=data)
+                                self.sel.register(rearm_sock, selectors.EVENT_READ, data=data)
                             except Exception:
                                 try:
                                     rearm_sock.close()
@@ -1085,6 +1144,8 @@ class Server():
                             self.get_connection(key, mask)
         except Exception as err:
             print(err)
+            if engine == "async-http":
+                raise
 
 
 # CLASE QUE ALMACENA TODOS LOS METODOS DE LA API, LOS CUALES POSTERIORMENTE SE DAN AL SERVIDOR EN SU CONSTRUCTOR

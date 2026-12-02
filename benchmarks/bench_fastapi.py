@@ -28,7 +28,7 @@ from sqlalchemy import (
     update,
 )
 
-DB_URL = os.getenv("DB_URL", "sqlite:///benchmarks_crud.db")
+DB_URL = os.getenv("DB_URL", "mysql+pymysql://root:@127.0.0.1:3306/bench_apy")
 connect_args = {"check_same_thread": False} if DB_URL.startswith("sqlite") else {}
 engine = create_engine(DB_URL, echo=False, connect_args=connect_args)
 metadata = MetaData()
@@ -62,18 +62,6 @@ orders = Table(
 app = FastAPI(title="FastAPI Benchmark Equivalent")
 
 
-@app.on_event("startup")
-def configure_threads():
-    try:
-        import anyio.to_thread
-        threads = int(os.getenv("FASTAPI_THREADS", "4"))
-        limiter = anyio.to_thread.current_default_thread_limiter()
-        limiter.total_tokens = threads
-        print(f"[FastAPI PID={os.getpid()}] AnyIO threadpool estrictamente limitado a {limiter.total_tokens} tokens (hilos).")
-    except Exception as e:
-        print(f"[FastAPI] Advertencia al configurar limiter de AnyIO: {e}")
-
-
 class OrderIn(BaseModel):
     user_id: int
     category_id: int
@@ -88,33 +76,33 @@ class OrderPatch(BaseModel):
 
 # --- Escenario E1: Echo ---
 @app.get("/echo/get")
-def echo_get(value: str = "hello"):
+async def echo_get(value: str = "hello"):
     return {"value": value}
 
 
 @app.post("/echo/post")
-def echo_post(payload: Dict[str, Any]):
+async def echo_post(payload: Dict[str, Any]):
     return payload
 
 
 @app.put("/echo/put")
-def echo_put(value: str = "updated"):
+async def echo_put(value: str = "updated"):
     return {"value": value}
 
 
 @app.delete("/echo/delete")
-def echo_delete(value: str = "deleted"):
+async def echo_delete(value: str = "deleted"):
     return {"value": value}
 
 
 @app.patch("/echo/patch")
-def echo_patch(value: str = "patched"):
+async def echo_patch(value: str = "patched"):
     return {"value": value}
 
 
 # --- Escenario E2: CRUD + JOIN (expansion FK) ---
 @app.get("/api/orders/get")
-def get_order(id: int):
+async def get_order(id: int):
     stmt = (
         select(
             orders.c.id,
@@ -145,7 +133,7 @@ def get_order(id: int):
 
 
 @app.post("/api/orders/post")
-def create_order(order: OrderIn):
+async def create_order(order: OrderIn):
     with engine.begin() as conn:
         res = conn.execute(
             insert(orders).values(
@@ -161,7 +149,7 @@ def create_order(order: OrderIn):
 
 
 @app.put("/api/orders/put")
-def update_order(id: int, order: OrderIn):
+async def update_order(id: int, order: OrderIn):
     with engine.begin() as conn:
         conn.execute(
             update(orders)
@@ -177,7 +165,7 @@ def update_order(id: int, order: OrderIn):
 
 
 @app.patch("/api/orders/patch")
-def patch_order(id: int, patch: OrderPatch):
+async def patch_order(id: int, patch: OrderPatch):
     vals = {k: v for k, v in patch.model_dump().items() if v is not None}
     if vals:
         with engine.begin() as conn:
@@ -186,7 +174,7 @@ def patch_order(id: int, patch: OrderPatch):
 
 
 @app.delete("/api/orders/delete")
-def delete_order(id: int):
+async def delete_order(id: int):
     with engine.begin() as conn:
         conn.execute(delete(orders).where(orders.c.id == id))
     return {"id": id, "deleted": True}

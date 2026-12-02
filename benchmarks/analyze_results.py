@@ -37,6 +37,8 @@ def main(results_dir: str):
         dur = m.get("http_req_duration", {})
         reqs = m.get("http_reqs", {})
         failed = m.get("http_req_failed", {})
+        checks = m.get("checks", {})
+        checks_value = checks.get("value")
 
         res_csv = path.replace("_summary.json", "_res.csv")
         cpu_mean = ram_mean = ram_max = np.nan
@@ -56,6 +58,8 @@ def main(results_dir: str):
                 "total_reqs": reqs.get("count", 0),
                 "rps": reqs.get("rate", 0.0),
                 "error_rate_pct": failed.get("value", 0.0) * 100.0,
+                "check_fail_rate_pct": (1.0 - checks_value) * 100.0 if checks_value is not None else np.nan,
+                "checks_failed": checks.get("fails", 0),
                 "mean_ms": dur.get("avg", np.nan),
                 "p50_ms": dur.get("med", np.nan),
                 "p95_ms": dur.get("p(95)", np.nan),
@@ -85,6 +89,8 @@ def main(results_dir: str):
                 "rps_mean": round(g["rps"].mean(), 2),
                 "rps_ci95": round(ci95(g["rps"]), 2),
                 "error_pct_mean": round(g["error_rate_pct"].mean(), 4),
+                "check_fail_rate_pct_mean": round(g["check_fail_rate_pct"].mean(), 4),
+                "checks_failed_mean": round(g["checks_failed"].mean(), 2),
                 "mean_ms": round(g["mean_ms"].mean(), 2),
                 "mean_ms_ci95": round(ci95(g["mean_ms"]), 2),
                 "p50_ms": round(g["p50_ms"].mean(), 2),

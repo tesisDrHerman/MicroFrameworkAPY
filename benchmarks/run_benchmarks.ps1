@@ -1,5 +1,5 @@
 param (
-    [int]$Threads = 4,
+    [int]$Threads = 1,
     [int]$Replicas = 3,
     [int]$WarmupSeconds = 3,
     [int]$EchoSeconds = 12,
@@ -8,13 +8,16 @@ param (
 
 # Orquestador automatizado para Windows 11 (PowerShell)
 # Ejecutar desde la raiz del repositorio MicroFrameworkAPY:
-#   powershell -ExecutionPolicy Bypass -File benchmarks\run_benchmarks.ps1 -Threads 4 -Replicas 3
+#   powershell -ExecutionPolicy Bypass -File benchmarks\run_benchmarks.ps1 -Threads 1 -Replicas 3
+
+if ($Threads -ne 1) {
+  throw "Este protocolo fija el servidor de cada framework en un hilo. Usa -Threads 1."
+}
 
 $ErrorActionPreference = "Continue"
 $ResultsDir = "results"
 New-Item -ItemType Directory -Force -Path $ResultsDir | Out-Null
 
-$env:DB_URL = if ($env:DB_URL) { $env:DB_URL } else { "mysql+pymysql://root:@127.0.0.1:3306/bench_apy" }
 $env:DB_TYPE = if ($env:DB_TYPE) { $env:DB_TYPE } else { "mysql" }
 $env:DB_NAME = if ($env:DB_NAME) { $env:DB_NAME } else { "bench_apy" }
 $env:DB_HOST = if ($env:DB_HOST) { $env:DB_HOST } else { "127.0.0.1" }
@@ -23,9 +26,11 @@ $env:DB_USER = if ($env:DB_USER) { $env:DB_USER } else { "root" }
 $env:DB_PASS = if ($env:DB_PASS) { $env:DB_PASS } else { "" }
 
 $env:APY_THREADS = "$Threads"
-$env:FASTAPI_THREADS = "$Threads"
 
 $PyExe = if (Test-Path ".venv\Scripts\python.exe") { ".venv\Scripts\python.exe" } else { "python" }
+$dbUrl = & $PyExe benchmarks\local_db_config.py
+if ($LASTEXITCODE -ne 0) { throw "Configuracion MySQL local invalida." }
+$env:DB_URL = $dbUrl
 $UvicornExe = if (Test-Path ".venv\Scripts\uvicorn.exe") { ".venv\Scripts\uvicorn.exe" } else { "uvicorn" }
 $WaitressExe = if (Test-Path ".venv\Scripts\waitress-serve.exe") { ".venv\Scripts\waitress-serve.exe" } else { "waitress-serve" }
 
@@ -70,6 +75,7 @@ Write-Host "=== 3. Metricas estaticas de mantenibilidad (E4) ==="
 
 Write-Host "=== 4. Poblando base de datos relacional (E2) ==="
 & $PyExe benchmarks\schema_seed.py --db-url $env:DB_URL
+if ($LASTEXITCODE -ne 0) { throw "No se pudo preparar la base de datos MySQL." }
 
 function Run-FrameworkSuite($Fw, $Port, $Exe, $ArgList) {
   Write-Host "========================================"
@@ -91,7 +97,7 @@ function Run-FrameworkSuite($Fw, $Port, $Exe, $ArgList) {
 
   foreach ($Vus in $VusList) {
     for ($Run = 1; $Run -le $Runs; $Run++) {
-      $Tag = "${Fw}_crud_${Vus}vu_run${Run}"
+      $Tag = "${Fw}_crud_full_${Vus}vu_run${Run}"
       Write-Host "[E2+E3] $Tag"
       $mon = Start-Process -FilePath $PyExe -ArgumentList "benchmarks\monitor_resources.py $($srv.Id) $ResultsDir\${Tag}_res.csv $CrudMonSecs" -PassThru -NoNewWindow
       k6 run -c $K6Config -e "BASE_URL=http://127.0.0.1:${Port}" -e "VUS=$Vus" -e "WARMUP=$WarmupDuration" -e "DURATION=$CrudDuration" --summary-export="$ResultsDir\${Tag}_summary.json" benchmarks\k6_crud.js
@@ -107,7 +113,7 @@ function Run-FrameworkSuite($Fw, $Port, $Exe, $ArgList) {
 $env:APY_PORT = "4201"
 Run-FrameworkSuite "apy" 4201 $PyExe "benchmarks\bench_apy.py --threads $Threads"
 Run-FrameworkSuite "fastapi" 4202 $UvicornExe "benchmarks.bench_fastapi:app --host 0.0.0.0 --port 4202 --workers 1 --no-access-log"
-Run-FrameworkSuite "flask" 4203 $WaitressExe "--host=0.0.0.0 --port=4203 --threads=$Threads benchmarks.bench_flask:app"
+Run-FrameworkSuite "flask" 4203 $WaitressExe "--host=0.0.0.0 --port=4203 --threads=1 benchmarks.bench_flask:app"
 
 Write-Host "=== 5. Consolidando resultados ==="
 & $PyExe benchmarks\analyze_results.py --results-dir $ResultsDir

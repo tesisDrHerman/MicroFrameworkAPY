@@ -23,6 +23,7 @@
 [Instalación y empaquetado](#-instalación-y-empaquetado) •
 [Guía de uso](#-guía-de-uso) •
 [Suite de pruebas automatizadas](#-suite-de-pruebas-automatizadas) •
+[Control de cambios](#-control-de-cambios) •
 [Equipo de investigación](#-equipo-de-investigación-y-colaboradores) •
 [Licencia](#-licencia) •
 [Cómo citar](#-cómo-citar)
@@ -155,12 +156,23 @@ Instalación con perfiles opcionales de aceleración y bases de datos:
 # Con acelerador de serializacion rapida (orjson):
 pip install ".[fast]"
 
+# Motor HTTP opcional (Linux/macOS):
+pip install ".[async-http]"
+
 # Con todos los controladores y conectores de bases de datos:
 pip install ".[all]"
 
 # O tradicionalmente mediante requirements.txt:
 pip install -r requirements.txt
 ```
+
+El motor `selector` sigue siendo el predeterminado. Para usar el motor opcional,
+inicie con `api.run(engine="async-http")`; en el benchmark configure
+`APY_HTTP_ENGINE=async-http` y registre el motor en los resultados. Este motor
+requiere `uvloop` y `httptools`, y no está disponible en Windows. Limita el cuerpo
+a `Server.MAX_REQUEST_SIZE`, las cabeceras a 64 KiB y las peticiones canalizadas
+pendientes a 16 por conexión. Los controladores síncronos se ejecutan en el
+bucle con `threads=1` o en el pool configurado con más hilos.
 
 ### 4. Iniciar el servidor
 ```bash
@@ -340,6 +352,18 @@ python tests/run_tests.py
 
 ---
 
+## 📝 Control de cambios
+
+### 2026-12-02 — Optimización y preparación de benchmarks
+
+* Optimización del servidor HTTP: reutilización de metadatos y firmas, reducción de operaciones de archivos y envío de respuestas en una sola operación.
+* Incorporación del motor HTTP opcional `async-http` con `uvloop` y `httptools`, conservando `selector` como motor predeterminado.
+* Reutilización de sentencias CRUD y consultas de llaves foráneas, manteniendo el cierre de sesión por petición.
+* Ajustes de configuración, cargas y análisis de benchmarks para la comparación con FastAPI y Flask.
+* Nuevas pruebas de protocolo, CRUD y selección del motor. El rendimiento de estas mejoras y su consumo de recursos aún requieren validación en AWS.
+
+---
+
 ## 👥 Equipo de investigación y colaboradores
 
 Este proyecto es el resultado del trabajo de investigación y desarrollo científico gestado en el seno de la Licenciatura en Ingeniería de Software de la Facultad de Ingeniería Mochis (FIM), perteneciente a la Universidad Autónoma de Sinaloa (UAS):
@@ -348,8 +372,6 @@ Este proyecto es el resultado del trabajo de investigación y desarrollo cientí
 |---|---|---|
 | **Dr. Herman Geovany Ayala Zúñiga** | Director / asesor de investigación y representante común | Universidad Autónoma de Sinaloa (FIM) |
 | **Ing. Jesús Emmanuel Hernández Sinsel** | Desarrollador principal y autor sustentante | Universidad Autónoma de Sinaloa (FIM) |
-| **Dr. Juan Francisco Figueroa Pérez** | Profesor investigador / coautor | Universidad Autónoma de Sinaloa (FIM) |
-| **Dra. Rocío Jacqueline Becerra Urquídez** | Profesora investigadora / coautora | Universidad Autónoma de Sinaloa (FIM) |
 | **Dr. Yobani Martínez Ramírez** | Profesor investigador / codirector de tesis | Universidad Autónoma de Sinaloa (FIM) |
 
 ---

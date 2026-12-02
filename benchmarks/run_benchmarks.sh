@@ -7,9 +7,15 @@ set -euo pipefail
 RESULTS_DIR="results"
 mkdir -p "$RESULTS_DIR"
 
-export DB_URL="${DB_URL:-sqlite:///benchmarks_crud.db}"
-export DB_TYPE="${DB_TYPE:-sqlite}"
-export DB_NAME="${DB_NAME:-benchmarks_crud.db}"
+export DB_TYPE="${DB_TYPE:-mysql}"
+export DB_NAME="${DB_NAME:-bench_apy}"
+export DB_HOST="${DB_HOST:-127.0.0.1}"
+export DB_PORT="${DB_PORT:-3306}"
+export DB_USER="${DB_USER:-root}"
+export DB_PASS="${DB_PASS:-}"
+DB_URL="$(python3 benchmarks/local_db_config.py)"
+export DB_URL
+export APY_THREADS=1
 
 VUS_LIST="${VUS_LIST:-50 100 200}"
 RUNS="${RUNS:-3}"
@@ -81,7 +87,7 @@ run_suite_for_framework() {
   # --- E2 + E3: CRUD real con SQL + JOINs (50, 100, 200 VUs) ---
   for VUS in $VUS_LIST; do
     for RUN in $(seq 1 "$RUNS"); do
-      local TAG="${FW}_crud_${VUS}vu_run${RUN}"
+      local TAG="${FW}_crud_full_${VUS}vu_run${RUN}"
       echo "[E2+E3] $TAG"
       python3 benchmarks/monitor_resources.py "$SRV_PID" "$RESULTS_DIR/${TAG}_res.csv" "$MON_CRUD_SEC" &
       local MON_PID=$!
@@ -96,9 +102,9 @@ run_suite_for_framework() {
   sleep 3
 }
 
-run_suite_for_framework "apy" 4201 "APY_PORT=4201 python3 benchmarks/bench_apy.py"
+run_suite_for_framework "apy" 4201 "APY_PORT=4201 APY_THREADS=1 python3 benchmarks/bench_apy.py"
 run_suite_for_framework "fastapi" 4202 "uvicorn benchmarks.bench_fastapi:app --host 0.0.0.0 --port 4202 --workers 1 --no-access-log"
-run_suite_for_framework "flask" 4203 "gunicorn -w 1 --threads 4 -b 0.0.0.0:4203 benchmarks.bench_flask:app"
+run_suite_for_framework "flask" 4203 "gunicorn -w 1 --threads 1 -b 0.0.0.0:4203 benchmarks.bench_flask:app"
 
 echo "=== 5. Consolidando resultados estadisticos ==="
 python3 benchmarks/analyze_results.py --results-dir "$RESULTS_DIR"

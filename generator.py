@@ -25,6 +25,7 @@ import sys
 import re
 import copy
 import threading
+from urllib.parse import quote
 
 
 def _resolve_threads(threads: int = None, ask: bool = False, default: int = 4) -> int:
@@ -131,7 +132,7 @@ class Database:
         self.__threads = _resolve_threads(threads=threads, ask=False, default=4)
         params = None
         if db_type == 'mysql':
-            params = ("mysql+pymysql://" + self.__username + ":" + self.__password + "@"
+            params = ("mysql+pymysql://" + quote(self.__username, safe="") + ":" + quote(self.__password, safe="") + "@"
                       + self.__host + ":" + str(self.__port) + "/" + self.__database)
         elif db_type == 'postgresql':
             params = ("postgresql+psycopg2://" + self.__username + ":" + self.__password + "@"
@@ -365,6 +366,7 @@ class Methods:
         self.__md = sqlalchemy.MetaData()
         self.__engine = database.engine()
         self._fk_table_cache = {}
+        self._fk_query_cache = {}
         table_id = None
         if fields is not None:
             table_id = self.found_id(fields=fields)
@@ -572,7 +574,9 @@ class Methods:
                 fw.write("\t\t" + "patch" + "\n")
                 fw.write("\t" + "RECIEVE" + "\n")
                 fw.write("\t\t" + table_id + ",INTEGER" + "\n")
-                fw.write("\t\t" + str(columns[1]['column']) + "," + str(columns[1]['type']) + "\n")
+                for c in columns:
+                    if c['column'] != table_id:
+                        fw.write("\t\t" + str(c['column']) + "," + str(c['type']) + "\n")
                 fw.write("\t" + "JSON" + "\n")
                 fw.write("\t" + "RETURN" + "\n")
                 fw.write("\t\t" + "PATCHED,200" + "\n")
@@ -626,9 +630,14 @@ class Methods:
         if table not in self._fk_table_cache:
             self._fk_table_cache[table] = Table(table, self.__md, autoload_with=self.__engine)
         fk_table = self._fk_table_cache[table]
-        column_object = getattr(fk_table.c, column)
-        query = sqlalchemy.select(fk_table).where(column_object == value)
-        res = db.execute(query).first()
+        if not hasattr(self, '_fk_query_cache'):
+            self._fk_query_cache = {}
+        key = (table, column)
+        if key not in self._fk_query_cache:
+            column_object = getattr(fk_table.c, column)
+            self._fk_query_cache[key] = sqlalchemy.select(fk_table).where(
+                column_object == sqlalchemy.bindparam("_apy_fk_value"))
+        res = db.execute(self._fk_query_cache[key], {"_apy_fk_value": value}).first()
         if res:
             data = {}
             columns = list(fk_table.columns)
@@ -643,45 +652,44 @@ class Methods:
 
 
     def make_get(self, method, table_id, db, table_obj, fields):
+        query_all = sqlalchemy.select(table_obj)
+        return_columns = [column.split(",")[0] for column in method['method_return']]
+        query_by_id = None
+        foreign_keys = {
+            field['column']: field['fk_field'].split(".")
+            for field in fields if field['fk'] == "True"
+        }
+
         def get(**kwargs):
+            nonlocal query_by_id
             id = None
             if table_id in kwargs:
                 id = kwargs[table_id]
             try:
                 if id == None:
-                    query = sqlalchemy.select(table_obj)
-                    res = db.execute(query).fetchall()
+                    res = db.execute(query_all).fetchall()
                 else:
-                    column_object = getattr(table_obj.c, table_id)
-                    fields_to_select = []
-                    for column in method['method_return']:
-                        col = column.split(",")
-                        fields_to_select.append(getattr(table_obj.c, col[0]))
-
-                    query = (sqlalchemy.select(*fields_to_select)
-                             .where(column_object == int(id)))
-                    res = db.execute(query).fetchall()
-                # EXTEND FOREIGN KEYS
-                fk_data = {}
-                for fk in fields:
-                    if fk['fk'] == "True":
-                        temp_fk = str(fk['fk_field'].split("."))
+                    if query_by_id is None:
+                        fields_to_select = [getattr(table_obj.c, column) for column in return_columns]
+                        query_by_id = sqlalchemy.select(*fields_to_select).where(
+                            getattr(table_obj.c, table_id) == sqlalchemy.bindparam("_apy_id"))
+                    res = db.execute(query_by_id, {"_apy_id": int(id)}).fetchall()
+                    if not res:
+                        return None, self.__status.http_404()
                 data = []
                 for row in res:
                     temp = {}
-                    for i in range(len(method['method_return'])):
+                    for i, column_name in enumerate(return_columns):
                         final_row = row[i]
-                        col = method['method_return'][i].split(",")
-                        for field in fields:
-                            if field['column'] == col[0] and field['fk'] == "True":
-                                fk_data = field['fk_field'].split(".")
-                                final_row = self.extend_foreign_key(table=fk_data[0],
-                                                                    column=fk_data[1],
-                                                                    value=row[i],
-                                                                    db=db)
+                        fk_data = foreign_keys.get(column_name)
+                        if fk_data:
+                            final_row = self.extend_foreign_key(table=fk_data[0],
+                                                                column=fk_data[1],
+                                                                value=row[i],
+                                                                db=db)
                         if type(row[i]) == datetime.datetime:
                             final_row = row[i].strftime("%m/%d/%Y, %H:%M:%S")
-                        temp[col[0]] = final_row
+                        temp[column_name] = final_row
                     data.append(temp)
                 return data, self.__status.http_200()
             except Exception as err:
@@ -692,12 +700,13 @@ class Methods:
         return get
 
     def make_post(self, method, db, table_obj):
+        query = sqlalchemy.insert(table_obj)
         def post(request):
             try:
-                result = db.execute(sqlalchemy.insert(table_obj), [request])
+                result = db.execute(query, [request])
                 db.commit()
                 ret = method['method_return'][0].split(',')
-                return {"status": ret[0]}, self.__status.http_201()
+                return {"id": result.inserted_primary_key[0], "status": ret[0]}, self.__status.http_201()
             except Exception as err:
                 return {"status": err}, self.__status.http_400()
             finally:
@@ -707,12 +716,18 @@ class Methods:
         return post
 
     def make_put(self, method, table_id, db, table_obj):
+        bind_name = "_apy_id"
+        while bind_name in table_obj.c:
+            bind_name = "_" + bind_name
+        query = None
         def put(request, **kwargs):
+            nonlocal query
             try:
                 id = kwargs[table_id]
-                column_object = getattr(table_obj.c, table_id)
-                result = db.execute(sqlalchemy.update(table_obj)
-                                    .where(column_object == int(id)), [request])
+                if query is None:
+                    query = sqlalchemy.update(table_obj).where(
+                        getattr(table_obj.c, table_id) == sqlalchemy.bindparam(bind_name))
+                result = db.execute(query, [{**request, bind_name: int(id)}])
                 db.commit()
                 ret = method['method_return'][0].split(',')
                 return {"status": ret[0]}, self.__status.http_200()
@@ -725,12 +740,15 @@ class Methods:
         return put
 
     def make_delete(self, method, table_id, db, table_obj):
+        query = None
         def delete(**kwargs):
+            nonlocal query
             try:
                 id = kwargs[table_id]
-                column_object = getattr(table_obj.c, table_id)
-                result = db.execute(sqlalchemy.delete(table_obj)
-                                    .where(column_object == int(id)))
+                if query is None:
+                    query = sqlalchemy.delete(table_obj).where(
+                        getattr(table_obj.c, table_id) == sqlalchemy.bindparam("_apy_id"))
+                result = db.execute(query, {"_apy_id": int(id)})
                 db.commit()
                 ret = method['method_return'][0].split(',')
                 return {"status": ret[0]}, self.__status.http_200()
@@ -743,12 +761,18 @@ class Methods:
         return delete
 
     def make_patch(self, method, table_id, db, table_obj):
+        bind_name = "_apy_id"
+        while bind_name in table_obj.c:
+            bind_name = "_" + bind_name
+        query = None
         def patch(request, **kwargs):
+            nonlocal query
             try:
                 id = kwargs[table_id]
-                column_object = getattr(table_obj.c, table_id)
-                result = db.execute(sqlalchemy.update(table_obj)
-                                    .where(column_object == int(id)), [request])
+                if query is None:
+                    query = sqlalchemy.update(table_obj).where(
+                        getattr(table_obj.c, table_id) == sqlalchemy.bindparam(bind_name))
+                result = db.execute(query, [{**request, bind_name: int(id)}])
                 db.commit()
                 ret = method['method_return'][0].split(',')
                 return {"status": ret[0]}, self.__status.http_200()

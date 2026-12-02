@@ -23,7 +23,7 @@ MicroFrameworkAPY/
     ├── bench_fastapi.py        # Servidor equivalente FastAPI + Pydantic v2 + SQLAlchemy 2.0
     ├── bench_flask.py          # Servidor equivalente Flask + SQLAlchemy 2.0
     ├── k6_echo.js              # Escenario E1: 5 verbos HTTP Echo (warm-up 30s + medición)
-    ├── k6_crud.js              # Escenario E2: CRUD real con JOINs/FK (50, 100, 200 VUs)
+    ├── k6_crud.js              # Ciclo CRUD persistente (POST, GET, PUT, PATCH, DELETE)
     ├── monitor_resources.py    # Escenario E3: Monitor 1 Hz de CPU %, RAM RSS (MB), sockets e hilos
     ├── run_benchmarks.sh       # Orquestador automático Linux / Ubuntu / macOS
     ├── run_benchmarks.ps1      # Orquestador automático Windows 11 (PowerShell)
@@ -47,7 +47,9 @@ MicroFrameworkAPY/
      ```powershell
      winget install k6 --source winget
      ```
-3. **Base de datos para E2:** Por defecto los scripts usan **SQLite** (`benchmarks_crud.db`, cero configuración) para validar rápido. **Para la corrida definitiva de publicación (Q2)** se recomienda usar **MySQL 8 / MariaDB** o **PostgreSQL 16** pasando `DB_URL`, `DB_TYPE`, `DB_NAME`, `DB_HOST`, `DB_PORT`, `DB_USER` y `DB_PASS` como variables de entorno.
+3. **Base de datos para E2:** Para reproducir el experimento remoto usa **MySQL 8.0** tanto en local como en remoto. MariaDB de XAMPP puede usarse para un **piloto funcional local**, pero sus resultados no son equivalentes a los de MySQL 8.0 y no deben mezclarse con los resultados definitivos. Crea previamente una base dedicada y un usuario con permisos para crear, eliminar y modificar sus tablas. Los ejecutores locales usan `DB_TYPE=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_NAME=bench_apy`, `DB_USER=root` y `DB_PASS` vacío por defecto; configura las variables para tu instalación antes de ejecutar. `DB_URL` se genera a partir de esos valores; si se define manualmente, debe coincidir con todos ellos. La siembra **elimina y vuelve a crear** las tablas `orders`, `users` y `categories` de la base seleccionada: no uses una base con datos que deban conservarse. Las pruebas unitarias SQLite siguen siendo independientes del experimento.
+
+**Protocolo CRUD actualizado:** cada iteración crea una orden, la consulta, la reemplaza con `PUT`, aplica una modificación parcial con `PATCH`, la elimina y confirma que la consulta posterior responda `404`. El calentamiento solo lee registros sembrados. Los servidores se fijan en un hilo de ejecución; k6 conserva los niveles de 50, 100 y 200 VUs. Los resultados nuevos usan el identificador `crud_full` y no deben mezclarse con los resultados históricos de GET/POST.
 
 ---
 
@@ -72,7 +74,17 @@ pip install -r benchmarks/requirements_bench.txt
 
 ### 3.2 Verificación rápida (prueba piloto de 15 segundos antes de la corrida larga)
 
-Antes de lanzar la batería completa (~90 min con 3 repeticiones), valida que los 3 servidores arranquen y respondan correctamente:
+Inicia MySQL 8.0 y configura el mismo esquema y parámetros que en remoto. Para un piloto funcional con XAMPP, inicia su servidor MariaDB y usa los mismos parámetros de conexión con `DB_TYPE=mysql`; verifica su versión con `C:\xampp\mysql\bin\mysql.exe --version` y mantén los resultados separados. Como alternativa para MySQL 8.0, utiliza Docker Compose y sus credenciales de `benchmarks/.env`:
+
+```bash
+docker compose -f benchmarks/docker-compose.yml --env-file benchmarks/.env --profile mysql up -d mysql
+export DB_TYPE=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=bench_apy DB_USER=bench_user
+export DB_PASS="LA_CLAVE_CONFIGURADA_EN_MYSQL"
+```
+
+En PowerShell configura las mismas variables con `$env:DB_TYPE = "mysql"`, `$env:DB_HOST = "127.0.0.1"`, `$env:DB_PORT = "3306"`, `$env:DB_NAME = "bench_apy"`, `$env:DB_USER = "bench_user"` y `$env:DB_PASS = "LA_CLAVE_CONFIGURADA_EN_MYSQL"`. Espera a que MySQL esté listo. Si se usa otro puerto publicado o valores distintos en `.env`, ajusta las variables en consecuencia. No es necesario definir `DB_URL`.
+
+Antes de lanzar la batería completa, valida que los 3 servidores arranquen y respondan correctamente:
 
 ```bash
 # En Linux/macOS:
@@ -87,9 +99,9 @@ RUNS=1 VUS_LIST="50" ECHO_DURATION="15s" CRUD_DURATION="15s" bash benchmarks/run
   ```
 * **En Windows 11 (PowerShell):**
   ```powershell
-  powershell -ExecutionPolicy Bypass -File benchmarksun_benchmarks.ps1
+  powershell -ExecutionPolicy Bypass -File benchmarks\run_benchmarks.ps1
   ```
-* **Con MySQL local (recomendado para E2 definitivo):**
+* **Configuración alternativa con MySQL local:**
   ```bash
   export DB_TYPE="mysql"
   export DB_HOST="127.0.0.1"
@@ -97,7 +109,7 @@ RUNS=1 VUS_LIST="50" ECHO_DURATION="15s" CRUD_DURATION="15s" bash benchmarks/run
   export DB_NAME="bench_apy"
   export DB_USER="root"
   export DB_PASS="tu_password"
-  export DB_URL="mysql+pymysql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
+  unset DB_URL
   bash benchmarks/run_benchmarks.sh
   ```
 

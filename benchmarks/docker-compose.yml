@@ -68,6 +68,8 @@ services:
     environment:
       APY_HOST: "0.0.0.0"
       APY_PORT: "4201"
+      APY_THREADS: "1"
+      APY_HTTP_ENGINE: "${APY_HTTP_ENGINE:-selector}"
       DB_TYPE: "${DB_TYPE:-mysql}"
       DB_HOST: "${DB_HOST:-mysql}"
       DB_PORT: "${DB_PORT:-3306}"
@@ -122,7 +124,7 @@ services:
       DB_URL: "${DB_URL:-mysql+pymysql://bench_user:bench_pass_2026@mysql:3306/bench_apy}"
     ports:
       - "4203:4203"
-    command: ["gunicorn", "-w", "1", "--threads", "4", "-b", "0.0.0.0:4203", "benchmarks.bench_flask:app"]
+    command: ["gunicorn", "-w", "1", "--threads", "1", "-b", "0.0.0.0:4203", "benchmarks.bench_flask:app"]
     ulimits:
       nofile:
         soft: 65535

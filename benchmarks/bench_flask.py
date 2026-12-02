@@ -2,9 +2,9 @@
 para comparacion justa en E1 (Echo), E2 (CRUD + JOINs) y E4 (SLOC/Mantenibilidad).
 
 Arranque recomendado (Linux/Oracle Cloud):
-  gunicorn -w 1 --threads 4 -b 0.0.0.0:4203 benchmarks.bench_flask:app
+  gunicorn -w 1 --threads 1 -b 0.0.0.0:4203 benchmarks.bench_flask:app
 Arranque recomendado (Windows):
-  waitress-serve --host=0.0.0.0 --port=4203 --threads=4 benchmarks.bench_flask:app
+  waitress-serve --host=0.0.0.0 --port=4203 --threads=1 benchmarks.bench_flask:app
 """
 
 import datetime
@@ -27,7 +27,7 @@ from sqlalchemy import (
     update,
 )
 
-DB_URL = os.getenv("DB_URL", "sqlite:///benchmarks_crud.db")
+DB_URL = os.getenv("DB_URL", "mysql+pymysql://root:@127.0.0.1:3306/bench_apy")
 connect_args = {"check_same_thread": False} if DB_URL.startswith("sqlite") else {}
 engine = create_engine(DB_URL, echo=False, connect_args=connect_args)
 metadata = MetaData()

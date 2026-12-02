@@ -130,7 +130,7 @@ run_container_suite() {
     for RUN in $(seq 1 "$RUNS"); do
       CURRENT_TEST=$((CURRENT_TEST + 1))
       local PCT=$(( CURRENT_TEST * 100 / TOTAL_TESTS ))
-      local TAG="${FW}_crud_${VUS}vu_run${RUN}"
+      local TAG="${FW}_crud_full_${VUS}vu_run${RUN}"
       log_progress "[$CURRENT_TEST/$TOTAL_TESTS - ${PCT}%] Iniciar [E2+E3 CRUD] $TAG (VUs: $VUS, duracion: $CRUD_DURATION)"
       python3 benchmarks/monitor_docker_stats.py "$CONTAINER" "${RESULTS_DIR}/${TAG}_res.csv" "$MON_CRUD_DUR" &
       local MON_PID=$!

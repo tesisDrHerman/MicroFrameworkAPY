@@ -55,6 +55,7 @@ def seed_database(db_url: str, n_categories: int = 50, n_users: int = 1000, n_or
         Column("total_amount", Float, nullable=False),
         Column("status", String(30), nullable=False),
         Column("created_at", DateTime, default=datetime.datetime.utcnow),
+        sqlite_autoincrement=True,
     )
 
     metadata.drop_all(engine)
@@ -101,12 +102,13 @@ def seed_database(db_url: str, n_categories: int = 50, n_users: int = 1000, n_or
             conn.execute(orders.insert(), batch)
 
         count_orders = conn.execute(text("SELECT COUNT(*) FROM orders")).scalar()
-        print(f"[OK] Base de datos lista ({db_url}): {n_categories} categories, {n_users} users, {count_orders} orders.")
+        print(f"[OK] Base de datos lista ({engine.url}): {n_categories} categories, {n_users} users, {count_orders} orders.")
+    engine.dispose()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--db-url", default="sqlite:///benchmarks_crud.db")
+    parser.add_argument("--db-url", required=True)
     parser.add_argument("--orders", type=int, default=10000)
     args = parser.parse_args()
     seed_database(args.db_url, n_orders=args.orders)
