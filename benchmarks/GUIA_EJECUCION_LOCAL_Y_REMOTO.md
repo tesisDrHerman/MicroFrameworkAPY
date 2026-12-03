@@ -1,4 +1,4 @@
-# Guía Detallada de Ejecución (Local y Remoto en Oracle Cloud)
+# Guía Detallada de Ejecución (Local y Remoto en AWS EC2)
 ## Paquete de Benchmarking Reproducible — MicroFrameworkAPY v1.0.0
 
 Esta guía permite ejecutar en **un solo flujo automatizado** toda la batería experimental diseñada para responder a las observaciones mayores y menores del Revisor 1 (Obs. 2, 3, 4, 5, 6, 7, 10 y Menor 2–3) sobre [tesisDrHerman/MicroFrameworkAPY](https://github.com/tesisDrHerman/MicroFrameworkAPY).
@@ -7,7 +7,7 @@ Esta guía permite ejecutar en **un solo flujo automatizado** toda la batería e
 
 ## 1. Contenido del paquete
 
-Al descomprimir `benchmarks_apy_v1_pack.zip`, coloca la carpeta resultante como `benchmarks/` **dentro de la raíz** de tu clon de `MicroFrameworkAPY`:
+Al clonar el repositorio, la carpeta `benchmarks/` ya viene en la raíz; no hace falta descomprimir ningún paquete:
 
 ```text
 MicroFrameworkAPY/
@@ -36,7 +36,7 @@ MicroFrameworkAPY/
 
 1. **Python 3.11 o 3.12** (usar exactamente la misma versión en local y en remoto).
 2. **Grafana k6** ([documentación oficial](https://grafana.com/docs/k6/latest/set-up/install-k6/)):
-   * **Ubuntu / Oracle Cloud:**
+   * **Ubuntu:**
      ```bash
      sudo gpg -k
      sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
@@ -117,58 +117,20 @@ Al finalizar se generará **`results_export.zip`** con `summary_for_manuscript.c
 
 ---
 
-## 4. Ejecución en Entorno Remoto (Oracle Cloud — OCI)
+## 4. Ejecución en Entorno Remoto (AWS EC2)
 
-Para replicar el entorno de producción de la tesis (**4 OCPUs Ampere A1 ARM64, 24 GB RAM, Ubuntu**) evitando interferencia del generador de carga sobre el servidor bajo prueba, separa **Servidor (OCI)** y **Cliente generador (tu PC local o una segunda VM)**:
+La réplica remota se ejecuta con dos instancias EC2 `t3.micro` (servidor y cliente). El procedimiento completo está en la **[Guía de reproducibilidad AWS](../aws/REPRODUCIBILIDAD.md)**, que cubre la creación de instancias y permisos IAM, la preparación con `setup_host.sh`, la ejecución sin interacción con `orchestrate_bench.sh apy|fastapi|flask` y la descarga de `<framework>_results.zip` desde S3.
 
-### 4.1 En el servidor remoto (Oracle Cloud — Ubuntu)
+Las contraseñas de MySQL se pasan como variables de entorno (`DB_PASS`, `ROOT_PASS`) al orquestador. No se fijan en los scripts.
 
-1. **Abrir puertos en OCI Security List y firewall local (`ufw` / `iptables`):**
-   Permitir tráfico TCP entrante en los puertos `4201` (APY), `4202` (FastAPI) y `4203` (Flask) **únicamente desde la IP pública de tu máquina cliente**.
-   ```bash
-   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 4201:4203 -j ACCEPT
-   ```
-2. **Clonar el repo, instalar dependencias y poblar la BD (paso 3.1 + `schema_seed.py`):**
-   ```bash
-   python3 benchmarks/schema_seed.py --db-url "$DB_URL"
-   ```
-3. **Levantar UN servidor a la vez dentro de `tmux`** (para que no se corte si cae SSH) y monitorear sus recursos en paralelo:
-   ```bash
-   tmux new -s bench
-   # Ejemplo 1: APY v1.0.0
-   APY_HOST=0.0.0.0 APY_PORT=4201 python3 benchmarks/bench_apy.py &
-   SRV_PID=$!
-   python3 benchmarks/monitor_resources.py $SRV_PID results/remote_apy_crud_100vu_run1_res.csv 215
-   ```
-   *(Al terminar las 3 repeticiones de APY, detenlo con `kill $SRV_PID`, espera 5 s y repite con FastAPI en `4202` y Flask en `4203`.)*
+Las corridas remotas deben ejecutarse con los mismos parámetros para los tres frameworks (100 VUs en echo, 50/100/200 VUs en CRUD, 3 repeticiones). Cualquier cambio de parámetros invalida la comparación con los resultados publicados.
 
-### 4.2 En la máquina cliente (generando carga hacia `<IP_OCI>`)
-
-Ejecutar Grafana k6 apuntando a la IP pública del servidor OCI:
-
-```bash
-export OCI_IP="TU.IP.DE.OCI"
-
-# Ejemplo: APY remoto (puerto 4201), 100 VUs, 3 repeticiones
-for run in 1 2 3; do
-  k6 run     -e BASE_URL="http://${OCI_IP}:4201"     -e VUS=100     -e DURATION=180s     --summary-export="results_remote/remote_apy_crud_100vu_run${run}_summary.json"     benchmarks/k6_crud.js
-  sleep 10
-done
-```
-Repetir el mismo bucle cambiando el puerto y el prefijo para **FastAPI (`4202`)** y **Flask (`4203`)**, y también para `k6_echo.js` (`METHOD=GET`) si se desea mantener la comparación directa de 1 hora (`DURATION=3600s`) o 3 repeticiones de 10 minutos (`DURATION=600s`).
-
-### 4.3 Consolidación remota
-Copia los `*_res.csv` del servidor OCI dentro de `results_remote/` y ejecuta:
-```bash
-python3 benchmarks/analyze_results.py --results-dir results_remote
-zip -r results_remote_export.zip results_remote
-```
 
 ---
 
 ## 5. Qué subir al chat al terminar
 
-Sube **`results_export.zip`** (local) y **`results_remote_export.zip`** (remoto). Con esos archivos generaré automáticamente:
+Sube **`results_export.zip`** (local, con `run_benchmarks.sh`) y, para AWS, los `apy_results.zip`, `fastapi_results.zip` y `flask_results.zip` generados por `orchestrate_bench.sh`. Con esos archivos generaré automáticamente:
 1. Las tablas completas (`Mean`, `P50`, `P95`, `P99`, `IC 95%`, `req/s`, `total requests`, `error %`, `CPU %`, `RAM MB`, `SLOC/CC/MI`).
 2. Las gráficas renovadas a 300 dpi con percentiles y bandas de confianza.
 3. El manuscrito **Word v2** actualizado con todas las mejoras de `MicroFrameworkAPY v1.0.0` y la **Carta de Respuesta punto por punto al Revisor 1**.

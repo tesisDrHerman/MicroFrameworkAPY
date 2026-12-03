@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Orquestador automatizado para Linux / Ubuntu (Local y Oracle Cloud)
+# Orquestador automatizado para Linux / Ubuntu (Local)
 # Ejecutar desde la raiz del repositorio MicroFrameworkAPY:
 #   bash benchmarks/run_benchmarks.sh
 set -euo pipefail

@@ -1,5 +1,5 @@
 # Guía de Ejecución con Docker Compose (MySQL 8 / PostgreSQL 16)
-## Entorno Local y Remoto (Oracle Cloud) — MicroFrameworkAPY v1.0.0
+## Entorno Local (Docker) y Remoto (AWS EC2) — MicroFrameworkAPY v1.0.0
 
 Este paquete incluye **Docker Compose preconfigurado** con perfiles independientes para **MySQL 8.0** y **PostgreSQL 16**. Para reproducir el experimento remoto usa MySQL 8.0 también en local. Los límites son 1 CPU y 400 MB por servidor API, y 1 CPU y 450 MB para la base de datos. Incluye una imagen Python 3.11 y el contenedor oficial `grafana/k6:latest`.
 
@@ -41,42 +41,8 @@ Al terminar, se genera `results_mysql_docker_export.zip` (o `results_postgres_do
 
 ---
 
-## 3. Ejecución en Remoto (Oracle Cloud — OCI)
+## 3. Ejecución remota (AWS EC2)
 
-Para separar **Servidor bajo prueba (OCI)** y **Cliente generador de carga (tu PC)**:
+La réplica remota ya no usa esta guía. El flujo completo (instancias EC2 `t3.micro`, IAM, orquestador `orchestrate_bench.sh` y descarga de resultados) está en la **[Guía de reproducibilidad AWS](aws/REPRODUCIBILIDAD.md)**. Las contraseñas de MySQL se pasan por variables de entorno (`DB_PASS`, `ROOT_PASS`), nunca fijas en los scripts.
 
-### 3.1 En el servidor Oracle Cloud (Ubuntu)
-1. Abrir los puertos `4201–4203` únicamente para la IP de tu máquina cliente.
-2. Levantar la base de datos elegida (`mysql` o `postgres`) y poblarla:
-   ```bash
-   docker compose -f benchmarks/docker-compose.yml --env-file benchmarks/.env --profile mysql up -d mysql
-   docker compose -f benchmarks/docker-compose.yml --env-file benchmarks/.env --profile apy run --rm \
-     -e DB_URL="mysql+pymysql://bench_user:bench_pass_2026@mysql:3306/bench_apy" \
-     apy-server python3 benchmarks/schema_seed.py --db-url "mysql+pymysql://bench_user:bench_pass_2026@mysql:3306/bench_apy"
-   ```
-3. Levantar **un solo framework a la vez** (`apy-server`, luego `fastapi-server`, luego `flask-server`) y registrar recursos con `monitor_docker_stats.py`:
-   ```bash
-   docker compose -f benchmarks/docker-compose.yml --env-file benchmarks/.env --profile apy up -d apy-server
-   python3 benchmarks/monitor_docker_stats.py bench_apy results_remote/remote_apy_crud_100vu_run1_res.csv 215
-   ```
-
-### 3.2 En la máquina cliente (apuntando a `<IP_OCI>`)
-Ejecutar el contenedor oficial de k6 contra el puerto del servidor activo en OCI:
-```bash
-export OCI_IP="TU.IP.DE.OCI"
-mkdir -p results_remote
-
-for run in 1 2 3; do
-  docker run --rm \
-    -v "$(pwd)/benchmarks:/scripts:ro" \
-    -v "$(pwd)/results_remote:/results" \
-    grafana/k6:latest run \
-    -e BASE_URL="http://${OCI_IP}:4201" \
-    -e VUS=100 \
-    -e DURATION=180s \
-    --summary-export="/results/remote_apy_crud_100vu_run${run}_summary.json" \
-    /scripts/k6_crud.js
-  sleep 10
-done
-```
-Repite el mismo bucle para `4202` (`fastapi`) y `4203` (`flask`), junta los `*_res.csv` en `results_remote/`, ejecuta `analyze_results.py` y sube el ZIP final al chat.
+Este documento cubre solo la ejecución local con Docker Compose. Para el piloto local, define las contraseñas en `benchmarks/.env` (no en el repositorio).

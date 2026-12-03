@@ -1,7 +1,7 @@
 """Servidor equivalente en Flask + SQLAlchemy 2.0
 para comparacion justa en E1 (Echo), E2 (CRUD + JOINs) y E4 (SLOC/Mantenibilidad).
 
-Arranque recomendado (Linux/Oracle Cloud):
+Arranque recomendado (Linux):
   gunicorn -w 1 --threads 1 -b 0.0.0.0:4203 benchmarks.bench_flask:app
 Arranque recomendado (Windows):
   waitress-serve --host=0.0.0.0 --port=4203 --threads=1 benchmarks.bench_flask:app

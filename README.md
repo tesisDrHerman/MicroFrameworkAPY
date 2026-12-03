@@ -19,7 +19,7 @@
 [Características principales](#-características-principales) •
 [Arquitectura del sistema](#-arquitectura-del-sistema) •
 [Benchmarks de rendimiento](#-benchmarks-de-rendimiento) •
-[Entorno de pruebas y servidores](#-entorno-de-pruebas-y-especificaciones-de-los-servidores) •
+[Reproducibilidad del experimento](#-reproducibilidad-del-experimento) •
 [Instalación y empaquetado](#-instalación-y-empaquetado) •
 [Guía de uso](#-guía-de-uso) •
 [Suite de pruebas automatizadas](#-suite-de-pruebas-automatizadas) •
@@ -68,56 +68,45 @@ flowchart TD
 
 ---
 
-## 📊 Benchmarks de rendimiento
+## 📊 Benchmarks de rendimiento (AWS)
 
-Durante las evaluaciones experimentales de estrés con la herramienta **Grafana K6**, **APY** demostró una latencia significativamente inferior frente a los frameworks líderes del ecosistema Python:
+Los resultados de esta sección provienen de una única campaña reproducible en AWS EC2, con **MySQL 8.0** como base de datos y la herramienta **Grafana k6** como generador de carga. Se ejecutaron **3 corridas por punto** y **0% de errores** en todas las corridas. Los valores son media ± intervalo de confianza al 95% (IC95).
 
-### Prueba remota en la nube (100 usuarios virtuales concurrentes durante 1 hora)
+Los datos completos están en `datos/summary_for_manuscript.csv` (24 filas) y se generan con `benchmarks/analyze_results.py`.
 
-| Framework | Peticiones exitosas | Tiempo promedio de respuesta | Ventaja de rendimiento de APY |
-|---|:---:|:---:|:---:|
-| **⚡ APY Micro-Framework** | **100%** | **61.35 ms** | **Framework de referencia** |
-| **Flask** | 100% | 72.96 ms | **APY es 15.91% más rápido** |
-| **FastAPI** | 100% | 170.35 ms | **APY es 64.00% más rápido** |
+### CRUD completo (peticiones por segundo, flujo de 8 peticiones por iteración)
 
-### Pruebas locales detalladas por método HTTP (tiempo de respuesta en ms)
+| Usuarios virtuales | APY | FastAPI | Flask |
+|:---:|:---:|:---:|:---:|
+| 50 | **218.42 ± 3.80** | 203.61 ± 8.31 | 177.19 ± 4.33 |
+| 100 | **217.12 ± 8.11** | 204.71 ± 2.84 | 178.96 ± 5.31 |
+| 200 | **216.94 ± 8.38** | 205.82 ± 3.97 | 178.26 ± 2.32 |
 
-| Método HTTP | Sujeto de prueba | Tiempo de referencia | Tiempo APY | Porcentaje de mejora |
-|:---:|:---:|:---:|:---:|:---:|
-| **GET** | FastAPI<br>Flask | 2.20 ms<br>1.79 ms | **1.22 ms**<br>**1.22 ms** | **44.5%**<br>**31.8%** |
-| **POST** | FastAPI<br>Flask | 1.76 ms<br>1.81 ms | **1.17 ms**<br>**1.17 ms** | **33.5%**<br>**35.4%** |
-| **PUT** | FastAPI<br>Flask | 2.17 ms<br>1.69 ms | **1.18 ms**<br>**1.18 ms** | **45.6%**<br>**30.2%** |
-| **DELETE** | FastAPI<br>Flask | 2.08 ms<br>1.81 ms | **1.17 ms**<br>**1.17 ms** | **43.8%**<br>**35.4%** |
-| **PATCH** | FastAPI<br>Flask | 2.07 ms<br>1.70 ms | **1.14 ms**<br>**1.14 ms** | **44.9%**<br>**32.9%** |
+A 100 usuarios virtuales, la latencia media es de **447.81 ms** para APY, **474.39 ms** para FastAPI y **543.06 ms** para Flask (p95: 846.78, 852.80 y 933.27 ms).
+
+### Eco (peticiones por segundo a 100 usuarios virtuales)
+
+| Método HTTP | APY | FastAPI | Flask |
+|:---:|:---:|:---:|:---:|
+| GET | **12 692** | 3 818 | 1 255 |
+| POST | **10 634** | 3 403 | 1 203 |
+| PUT | **12 598** | 3 881 | 1 262 |
+| DELETE | **12 578** | 3 862 | 1 258 |
+| PATCH | **12 633** | 3 817 | 1 241 |
+
+Latencia media aproximada en eco (GET): APY 7.6 ms, FastAPI 25 ms, Flask 77 ms.
+
+---
+
+## 🔁 Reproducibilidad del experimento
+
+El entorno de AWS, el protocolo de carga, los pasos para replicar el experimento, las verificaciones realizadas y las limitaciones conocidas están en la **[Guía de reproducibilidad AWS](benchmarks/aws/REPRODUCIBILIDAD.md)**.
+
+Resumen: dos instancias `t3.micro` (2 vCPU, 1 GiB RAM) con Ubuntu 24.04 en `us-east-2`, MySQL 8.0 y k6, con acceso por SSM. Cada framework se ejecuta con `benchmarks/aws/scripts/orchestrate_bench.sh`, sin interacción.
 
 ---
 
-## 🖥️ Entorno de pruebas y especificaciones de los servidores
 
-Para garantizar la reproducibilidad y el rigor científico de las mediciones de rendimiento, se utilizaron dos entornos de hardware independientes:
-
-### 1. Servidor remoto en la nube (ambiente de producción simulado)
-* **Proveedor de infraestructura:** Oracle Cloud Infrastructure (OCI).
-* **Procesador (CPU):** 4 OCPUs Ampere Altra A1 (arquitectura ARM64 a 3.0 GHz).
-* **Memoria RAM:** 24 GB DDR4 a 3200 MHz.
-* **Almacenamiento:** 200 GB SSD NVMe.
-* **Ancho de banda de red:** 10 Mbps simétricos.
-* **Sistema operativo:** Ubuntu Server 20.04 LTS (kernel Linux de 64 bits).
-* **Puertos de ejecución:** Puerto 4201 para APY y puerto 4202 para el framework de referencia.
-
-### 2. Máquina de pruebas local (generación de carga y evaluación de rendimiento bruto)
-* **Procesador (CPU):** Intel Xeon E-2176M (6 núcleos físicos, 12 hilos a 2.70 GHz base / 4.40 GHz turbo).
-* **Memoria RAM:** 32 GB DDR4 a 2666 MHz.
-* **Almacenamiento:** 512 GB SSD NVMe M.2.
-* **Ancho de banda de red:** 100 Mbps.
-* **Sistema operativo:** Windows 11 Pro (versión de 64 bits).
-
-### 3. Configuración de la prueba de carga sintética (Grafana K6)
-* **Métricas evaluadas:** tiempo de respuesta en milisegundos (`http_req_duration`), peticiones por segundo y tasa de fallos.
-* **Perfil de tráfico:** 100 usuarios virtuales simultáneos con envío continuo de solicitudes durante 1 hora por cada método HTTP evaluado.
-* **Tasa de errores obtenida:** 0% de errores en todas las iteraciones ejecutadas sobre APY.
-
----
 
 ## 💻 Instalación y empaquetado
 
@@ -354,13 +343,18 @@ python tests/run_tests.py
 
 ## 📝 Control de cambios
 
+### 2026-12-03 — Benchmarks reproducibles en AWS
+
+* Los resultados de rendimiento se regeneraron en AWS (us-east-2, 2 × `t3.micro`, MySQL 8.0, k6) con 3 corridas por punto y 0% de errores. Se reemplazaron las tablas de OCI y de la máquina local.
+* Scripts, plantillas IAM y protocolo de ejecución publicados en `benchmarks/aws/` para replicar el experimento.
+
 ### 2026-12-02 — Optimización y preparación de benchmarks
 
 * Optimización del servidor HTTP: reutilización de metadatos y firmas, reducción de operaciones de archivos y envío de respuestas en una sola operación.
 * Incorporación del motor HTTP opcional `async-http` con `uvloop` y `httptools`, conservando `selector` como motor predeterminado.
 * Reutilización de sentencias CRUD y consultas de llaves foráneas, manteniendo el cierre de sesión por petición.
 * Ajustes de configuración, cargas y análisis de benchmarks para la comparación con FastAPI y Flask.
-* Nuevas pruebas de protocolo, CRUD y selección del motor. El rendimiento de estas mejoras y su consumo de recursos aún requieren validación en AWS. Commit: `4bf1252`.
+* Nuevas pruebas de protocolo, CRUD y selección del motor. Commit: `4bf1252`.
 
 ### 2026-11-23 — Concurrencia y paridad de benchmarks
 

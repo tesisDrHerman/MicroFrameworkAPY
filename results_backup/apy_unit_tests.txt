@@ -1,0 +1,104 @@
+test_database_sqlite_native_support (test_generator_sqlite.TestGeneratorAndSQLTypes.test_database_sqlite_native_support)
+Verifica que la clase Database soporte SQLite y SQLite en memoria sin echo bloqueante. ... ok
+test_get_db_folder_sanitization (test_generator_sqlite.TestGeneratorAndSQLTypes.test_get_db_folder_sanitization)
+Verifica que get_db_folder genere nombres de directorio validos sin caracteres ilegales. ... ok
+test_mapped_sqltypes_python_types (test_generator_sqlite.TestGeneratorAndSQLTypes.test_mapped_sqltypes_python_types)
+Verifica que los tipos mapeados correspondan a tipos nativos de Python. ... ok
+test_sqlite_in_memory_crud_reflection (test_generator_sqlite.TestGeneratorAndSQLTypes.test_sqlite_in_memory_crud_reflection)
+Prueba la reflexion automatizada y operaciones CRUD basicas ... ok
+test_sqltypes_completeness (test_generator_sqlite.TestGeneratorAndSQLTypes.test_sqltypes_completeness)
+Verifica que los tipos SQL estandar esten definidos y mapeados a SQLAlchemy. ... ok
+test_router_isolation (test_router.TestRouter.test_router_isolation)
+Verifica el aislamiento de estado entre instancias independientes de Router. ... ok
+test_router_methods_registration (test_router.TestRouter.test_router_methods_registration)
+Verifica que los metodos GET, POST, PUT, DELETE y PATCH se registren correctamente. ... ok
+test_router_prefix (test_router.TestRouter.test_router_prefix)
+Verifica que el prefijo se anteponga a las rutas registradas. ... ok
+test_dynamic_path_parameter_matching (test_router_dynamic_and_middleware.TestRouterDynamicAndMiddleware.test_dynamic_path_parameter_matching)
+Verifica que las rutas con parametros /recurso/{id} se capturen con sus valores. ... ok
+test_middleware_process_request_short_circuit (test_router_dynamic_and_middleware.TestRouterDynamicAndMiddleware.test_middleware_process_request_short_circuit)
+Verifica que un middleware pueda interceptar la peticion y responder anticipadamente. ... ok
+test_middleware_process_response_modification (test_router_dynamic_and_middleware.TestRouterDynamicAndMiddleware.test_middleware_process_response_modification)
+Verifica que un middleware pueda enriquecer o modificar la respuesta del controlador. ... ok
+test_multi_parameter_dynamic_path (test_router_dynamic_and_middleware.TestRouterDynamicAndMiddleware.test_multi_parameter_dynamic_path)
+Verifica rutas dinamicas con multiples parametros /catalogo/{categoria}/{item_id}. ... ok
+test_router_decorators_syntax (test_router_dynamic_and_middleware.TestRouterDynamicAndMiddleware.test_router_decorators_syntax)
+Verifica que los decoradores @router.get, @router.post registren rutas correctamente. ... ok
+test_router_module_exports (test_router_dynamic_and_middleware.TestRouterDynamicAndMiddleware.test_router_module_exports)
+Verifica que router.py exporte Router, Http_status y Request limpiamente sin imports ciclicos. ... ok
+test_null_byte_injection (test_security_lfi.TestSecurityLFI.test_null_byte_injection)
+Verifica que inyecciones de byte nulo sean bloqueadas. ... ok
+test_path_traversal_detection (test_security_lfi.TestSecurityLFI.test_path_traversal_detection)
+Verifica que intentos de escape con ../ sean detectados y bloqueados. ... ok
+test_safe_path_valid_file (test_security_lfi.TestSecurityLFI.test_safe_path_valid_file)
+Verifica que los archivos legítimos dentro de htdocs sean permitidos. ... ok
+test_server_safe_static_path_integration (test_security_lfi.TestSecurityLFI.test_server_safe_static_path_integration)
+Verifica que el metodo implementado en Server bloquee traversal y acepte legitimos. ... ok
+test_fast_json_roundtrip (test_server_protocol.TestServerProtocol.test_fast_json_roundtrip)
+Verifica la serializacion y deserializacion rapida de JSON. ... ok
+test_get_url_standard (test_server_protocol.TestServerProtocol.test_get_url_standard)
+Verifica la extraccion de ruta y query string en peticiones bien formadas. ... ok
+test_get_url_without_query_params (test_server_protocol.TestServerProtocol.test_get_url_without_query_params)
+Verifica la extraccion de ruta sin query params. ... ok
+test_guess_type (test_server_protocol.TestServerProtocol.test_guess_type)
+Verifica la deduccion automatica de tipos escalares. ... ok
+test_http_status_codes (test_server_protocol.TestServerProtocol.test_http_status_codes)
+Verifica la respuesta de codigos HTTP basicos. ... ok
+test_malformed_request_resilience (test_server_protocol.TestServerProtocol.test_malformed_request_resilience)
+Verifica que una peticion malformada o vacia no cause una excepcion no controlada. ... ok
+test_request_constructor_methods (test_server_protocol.TestServerProtocol.test_request_constructor_methods)
+Verifica que el constructor de peticion identifique el metodo HTTP correcto. ... ok
+test_sender_cors_and_crlf_formatting (test_server_protocol.TestServerProtocol.test_sender_cors_and_crlf_formatting)
+Verifica que sender formatee cabeceras con CRLF y CORS conforme al estandar. ... ok
+test_sender_keep_alive_headers (test_server_protocol.TestServerProtocol.test_sender_keep_alive_headers)
+Verifica que el modo keep-alive agregue cabeceras Connection y Keep-Alive correspondientes. ... ok
+test_server_threads_configuration (test_server_protocol.TestServerProtocol.test_server_threads_configuration)
+Verifica que Server configure correctamente el pool de hilos y modo monohilo. ... ok
+test_url_parameters_named_mapping_arbitrary_order (test_server_protocol.TestServerProtocol.test_url_parameters_named_mapping_arbitrary_order)
+Verifica que url_paramters asigne parametros por nombre sin importar el orden en la query. ... ok
+test_components_schemas_generation (test_swagger_openapi.TestSwaggerOpenAPI.test_components_schemas_generation)
+Verifica que los modelos de respuesta se generen en components.schemas. ... ok
+test_openapi3_request_body_conversion (test_swagger_openapi.TestSwaggerOpenAPI.test_openapi3_request_body_conversion)
+Verifica que los parametros de tipo body se conviertan a requestBody en OpenAPI 3. ... ok
+test_openapi_version_and_info (test_swagger_openapi.TestSwaggerOpenAPI.test_openapi_version_and_info)
+Verifica que la documentacion generada use el estandar OpenAPI 3.0.3. ... ok
+test_paths_and_operations (test_swagger_openapi.TestSwaggerOpenAPI.test_paths_and_operations)
+Verifica que las rutas y metodos HTTP se mapeen correctamente con sus etiquetas. ... ok
+test_servers_configuration (test_swagger_openapi.TestSwaggerOpenAPI.test_servers_configuration)
+Verifica que la seccion servers contenga la URL correcta del host y puerto. ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 0.071s
+
+OK
+======================================================================
+  EJECUTOR DE PRUEBAS AUTOMATIZADAS - APY MICRO-FRAMEWORK
+  Directorio del proyecto: C:\desarrollo\micro-framework\MicroFrameworkAPY
+  Version de Python: 3.12.1
+======================================================================
+Initialized server on 127.0.0.1:9998 (threads=4)
+Initialized server on 127.0.0.1:9997 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9999 (threads=4)
+Initialized server on 127.0.0.1:9996 (threads=4)
+Initialized server on 127.0.0.1:9995
+Initialized server on 127.0.0.1:9999 (threads=4)
+
+======================================================================
+  RESUMEN DE PRUEBAS:
+  - Total ejecutadas : 34
+  - Exitosas         : 34
+  - Fallidas         : 0
+  - Errores          : 0
+  - Tiempo total     : 0.071 segundos
+======================================================================
+
+[+] EXITO: Todas las pruebas de validacion pasaron satisfactoriamente.
