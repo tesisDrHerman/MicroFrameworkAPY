@@ -343,6 +343,12 @@ python tests/run_tests.py
 
 ## 📝 Control de cambios
 
+### 2026-12-04 — Release v1.1.0
+
+* Primer release publicado del proyecto (`v1.1.0`), con la versión del paquete actualizada en `pyproject.toml`.
+* Incorporación de Alan David Ramírez Noriega a la lista de autores y actualización de la cita (APA y BibTeX).
+* Resultados finales de rendimiento y protocolo de replicación disponibles en `benchmarks/aws/`.
+
 ### 2026-12-03 — Benchmarks reproducibles en AWS
 
 * Los resultados de rendimiento se regeneraron en AWS (us-east-2, 2 × `t3.micro`, MySQL 8.0, k6) con 3 corridas por punto y 0% de errores. Se reemplazaron las tablas de OCI y de la máquina local.
@@ -390,6 +396,7 @@ Este proyecto es el resultado del trabajo de investigación y desarrollo cientí
 | **Dr. Herman Geovany Ayala Zúñiga** | Director / asesor de investigación y representante común | Universidad Autónoma de Sinaloa (FIM) |
 | **Ing. Jesús Emmanuel Hernández Sinsel** | Desarrollador principal y autor sustentante | Universidad Autónoma de Sinaloa (FIM) |
 | **Dr. Yobani Martínez Ramírez** | Profesor investigador / codirector de tesis | Universidad Autónoma de Sinaloa (FIM) |
+| **Alan David Ramírez Noriega** | Colaborador | Universidad Autónoma de Sinaloa (FIM) |
 
 ---
 
@@ -412,17 +419,17 @@ Si utilizas este proyecto, su arquitectura o los datos de rendimiento en investi
 
 ### Formato APA (7.ª edición)
 
-> Ayala Zúñiga, H. G., Hernández Sinsel, J. E., Figueroa Pérez, J. F., Becerra Urquídez, R. J., & Martínez Ramírez, Y. (2025). *Micro-framework web para la creación de APIs RESTful de alto rendimiento en Python*. Facultad de Ingeniería Mochis, Universidad Autónoma de Sinaloa. GitHub: https://github.com/tesisDrHerman/MicroFrameworkAPY
+> Ayala Zúñiga, H. G., Hernández Sinsel, J. E., Figueroa Pérez, J. F., Becerra Urquídez, R. J., Martínez Ramírez, Y., & Ramírez Noriega, A. D. (2026). *Micro-framework web para la creación de APIs RESTful de alto rendimiento en Python*. Facultad de Ingeniería Mochis, Universidad Autónoma de Sinaloa. GitHub: https://github.com/tesisDrHerman/MicroFrameworkAPY
 
 ### Formato BibTeX
 
 ```bibtex
 @software{ayala2025apy,
-  author       = {Ayala Z{\'u}{\~n}iga, Herman Geovany and Hern{\'a}ndez Sinsel, Jes{\'u}s Emmanuel and Figueroa P{\'e}rez, Juan Francisco and Becerra Urqu{\'i}dez, Roc{\'i}o Jacqueline and Mart{\'i}nez Ram{\'i}rez, Yobani},
+  author       = {Ayala Z{\'u}{\~n}iga, Herman Geovany and Hern{\'a}ndez Sinsel, Jes{\'u}s Emmanuel and Figueroa P{\'e}rez, Juan Francisco and Becerra Urqu{\'i}dez, Roc{\'i}o Jacqueline and Mart{\'i}nez Ram{\'i}rez, Yobani and Ram{\'i}rez Noriega, Alan David},
   title        = {{APY: Micro-framework web as{\'i}ncrono de alto rendimiento para la generaci{\'o}n automatizada de APIs RESTful en Python}},
-  year         = {2025},
+  year         = {2026},
   publisher    = {GitHub},
-  version      = {1.0.0},
+  version      = {1.1.0},
   url          = {https://github.com/tesisDrHerman/MicroFrameworkAPY}
 }
 ```

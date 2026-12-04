@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "microframework-apy"
-version = "1.0.0"
+version = "1.1.0"
 description = "Micro-framework web asíncrono de alto rendimiento para la generación automatizada de APIs RESTful en Python"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,7 +12,8 @@ license = { text = "MIT" }
 authors = [
     { name = "Herman Geovany Ayala Zúñiga", email = "hayala@uas.edu.mx" },
     { name = "Jesús Emmanuel Hernández Sinsel", email = "sinselemmanuel@gmail.com" },
-    { name = "Yobani Martínez Ramírez", email = "yobani@uas.edu.mx" }
+    { name = "Yobani Martínez Ramírez", email = "yobani@uas.edu.mx" },
+    { name = "Alan David Ramírez Noriega", email = "alandramireznoriega@uas.edu.mx" }
 ]
 keywords = ["web", "framework", "rest", "api", "sqlalchemy", "openapi", "swagger", "high-performance", "async"]
 classifiers = [
