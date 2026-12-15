@@ -8,7 +8,7 @@
 [![SQLAlchemy](https://img.shields.io/badge/ORM-SQLAlchemy%202.0-D71F00?logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org/)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0.3%20%2F%20Swagger-85EA2D?logo=swagger&logoColor=black)](https://swagger.io/)
 [![CI](https://github.com/tesisDrHerman/MicroFrameworkAPY/actions/workflows/ci.yml/badge.svg)](https://github.com/tesisDrHerman/MicroFrameworkAPY/actions/workflows/ci.yml)
-[![Tests Passing](https://img.shields.io/badge/Tests-33%20passed-brightgreen?logo=pytest&logoColor=white)](tests/run_tests.py)
+[![Tests Passing](https://img.shields.io/badge/Tests-41%20tests-brightgreen?logo=pytest&logoColor=white)](tests/run_tests.py)
 [![Packaging](https://img.shields.io/badge/Packaging-PEP%20517%20%2F%20621-blue?logo=pypi&logoColor=white)](pyproject.toml)
 [![UAS FIM](https://img.shields.io/badge/Institución-UAS%20Facultad%20de%20Ingeniería%20Mochis-002F6C)](https://fim.uas.edu.mx/)
 
@@ -34,7 +34,8 @@
 
 ## 🚀 Características principales
 
-* **Servidor HTTP nativo con sockets asíncronos:** comunicación directa a nivel de transporte (`socket.socket` y `selectors.DefaultSelector`) para despachar miles de solicitudes concurrentes sin sobrecarga de capas intermedias.
+* **Servidor HTTP nativo con sockets asíncronos y motor opcional `async-http`:** comunicación directa a nivel de transporte (`socket.socket` y `selectors.DefaultSelector`) en `server.py`, con opción de motor de alto rendimiento basado en `uvloop` y `httptools` en `server_async.py` (`engine="async-http"` en Linux/macOS).
+* **Concurrencia multihilo y sesiones seguras por hilo:** pool de trabajadores configurable (`threads`, `set_threads()`, flags `--threads` / `--ask-threads`) con aislamiento de sesiones de base de datos por hilo (`ThreadSafeSession` en `generator.py`).
 * **Conexiones persistentes HTTP/1.1 Keep-Alive:** soporte nativo de reutilización de sockets abiertos en el bucle multiplexado (`Connection: keep-alive`), reduciendo la latencia de re-negociación TCP hasta en un 40%.
 * **Rutas dinámicas y decoradores intuitivos:** captura canónica de parámetros en la ruta (`/recurso/{id}`) y decoradores Python `@router.get`, `@router.post`, `@router.put`, `@router.delete` y `@router.patch`.
 * **Canalización extensible de middlewares:** interfaz `BaseMiddleware` con métodos `process_request` y `process_response` para autenticación, auditoría, control de tasa o enriquecimiento de cabeceras.
@@ -42,7 +43,7 @@
 * **Parseo robusto de parámetros:** decodificación defensiva de parámetros de consulta (*query string*) y variables de ruta inmune al orden o ausencia de argumentos mediante `urllib.parse.parse_qs`.
 * **Generador automático de CRUD por reflexión:** inspecciona esquemas relacionales vía SQLAlchemy 2.0 y genera endpoints completos (`GET`, `GET by ID`, `POST`, `PUT`, `DELETE`, `PATCH`) en tiempo de ejecución con resolución optimizada de llaves foráneas.
 * **Compatibilidad multi-SGBD nativa:** soporte directo para SQLite (archivos locales y memoria `sqlite:///:memory:`), MySQL, MariaDB, PostgreSQL, Oracle y Microsoft SQL Server.
-* **Documentación interactiva OpenAPI 3.0.3:** generación dinámica de esquemas OpenAPI 3.0.3 (`components.schemas`, `requestBody` y `responses`) servida en Swagger UI en `/docs`.
+* **Documentación interactiva OpenAPI 3.0.3:** generación dinámica de esquemas OpenAPI 3.0.3 (`components.schemas`, `requestBody` y `responses`) servida en Swagger UI en `/swagger`.
 * **Empaquetado moderno PEP 517 / 621:** distribución estándar vía `pyproject.toml` instalable con `pip`, incluyendo perfiles modulares opcionales (`fast`, `mysql`, `postgres`, `all`).
 * **Seguridad defensiva integrada:** protección nativa contra inyecciones de salto de directorio (CWE-22 / LFI) en archivos estáticos y sanitización de peticiones malformadas (CWE-20).
 
@@ -54,13 +55,13 @@ El framework opera bajo un diseño modular desacoplado estructurado en capas car
 
 ```mermaid
 flowchart TD
-    Client["🌐 Cliente HTTP / SPA / móvil"] -->|Petición TCP / HTTP 1.1 Keep-Alive| Layer1["1. Capa de red y transporte\n(server.py / Selectors Socket Server)"]
-    Layer1 -->|Pipeline de interceptores| Middleware["2. Canalización de Middleware\n(BaseMiddleware.process_request)"]
+    Client["🌐 Cliente HTTP / SPA / móvil"] -->|Petición TCP / HTTP 1.1 Keep-Alive| Layer1["1. Capa de red y transporte\n(server.py Selectors / server_async.py uvloop)"]
+    Layer1 -->|Pool de hilos / Worker Threads| Middleware["2. Canalización de Middleware\n(BaseMiddleware.process_request)"]
     Middleware -->|Petición autorizada / procesada| Layer2["3. Capa de enrutamiento y despacho\n(router.py / URL Dynamic Dispatcher)"]
     Layer2 -->|Ruta dinámica decorada /recurso/:id| Handlers["Controladores de usuario / decoradores @router"]
-    Layer2 -->|Ruta autogenerada por esquema| Layer3["4. Motor de reflexión y generador CRUD\n(generator.py / SQLAlchemy 2.0 ORM)"]
+    Layer2 -->|Ruta autogenerada por esquema| Layer3["4. Motor de reflexión y generador CRUD\n(generator.py / ThreadSafeSession + SQLAlchemy 2.0)"]
     Layer3 -->|Inspección y consultas SQL| DB[("🗄️ Base de datos relacional\n(SQLite / MySQL / PostgreSQL / Oracle / MSSQL)")]
-    Layer2 -->|Petición a /docs o /swagger.json| Layer4["5. Documentación interactiva OpenAPI 3.0.3\n(swagger.py / Swagger UI)"]
+    Layer2 -->|Petición a /swagger o /swagger_json| Layer4["5. Documentación interactiva OpenAPI 3.0.3\n(swagger.py / Swagger UI)"]
     Handlers --> MiddlewareResp["Canalización de respuesta\n(BaseMiddleware.process_response)"]
     Layer3 --> MiddlewareResp
     MiddlewareResp --> Layer1
@@ -72,7 +73,7 @@ flowchart TD
 
 Los resultados de esta sección provienen de una única campaña reproducible en AWS EC2, con **MySQL 8.0** como base de datos y la herramienta **Grafana k6** como generador de carga. Se ejecutaron **3 corridas por punto** y **0% de errores** en todas las corridas. Los valores son media ± intervalo de confianza al 95% (IC95).
 
-Los datos completos están en `datos/summary_for_manuscript.csv` (24 filas) y se generan con `benchmarks/analyze_results.py`.
+Los datos completos están en `results_backup/summary_for_manuscript.csv` (24 filas) y se generan con `benchmarks/analyze_results.py`.
 
 ### CRUD completo (peticiones por segundo, flujo de 8 peticiones por iteración)
 
@@ -169,7 +170,7 @@ python main.py
 ```
 El servidor quedará a la escucha en `http://127.0.0.1:4201`.  
 Podrás acceder a la documentación interactiva OpenAPI 3.0 en:
-👉 **`http://127.0.0.1:4201/docs`**
+👉 **`http://127.0.0.1:4201/swagger`**
 
 ---
 
@@ -296,6 +297,22 @@ api.router.add_router(rutas_crud)
 api.run()
 ```
 
+### Ejemplo 4: concurrencia multihilo y selección de motor HTTP
+Puedes configurar el número de hilos de trabajo tanto al instanciar el servidor como al ejecutarlo (o por línea de comandos con `--threads 8`), así como habilitar el motor opcional `async-http` en Linux/macOS:
+
+```python
+from server import Server
+
+# Inicializar servidor con pool de 8 hilos de trabajo
+api = Server(HOST="0.0.0.0", PORT=4201, threads=8)
+
+# Reconfigurar hilos dinámicamente si se requiere
+api.set_threads(4)
+
+# Iniciar con motor predeterminado (selector) o con engine="async-http" (uvloop + httptools)
+api.run(threads=4, engine="selector")
+```
+
 Al arrancar, el generador creará instantáneamente los endpoints listos para producción:
 * `GET /api/articulos/` - Listado paginado de registros.
 * `GET /api/articulos/{id}` - Consulta de registro por llave primaria.
@@ -314,13 +331,15 @@ El proyecto incluye una suite completa de pruebas unitarias y de integración qu
 python tests/run_tests.py
 ```
 
-### Cobertura de las pruebas automatizadas (33 pruebas unitarias e integración)
+### Cobertura de las pruebas automatizadas (41 pruebas unitarias e integración)
 * **Seguridad y mitigación de vulnerabilidades:**
   * Detección y bloqueo de salto de directorio (*path traversal* / LFI - CWE-22).
   * Mitigación de inyecciones de byte nulo en peticiones estáticas.
-  * Resiliencia y parseo defensivo de peticiones HTTP malformadas (CWE-20).
-* **Protocolo de transporte y red:**
+  * Resiliencia y parseo defensivo de peticiones HTTP malformadas y cuerpos fragmentados (CWE-20).
+* **Protocolo de transporte, concurrencia y red:**
   * Conexiones persistentes HTTP/1.1 Keep-Alive con cabeceras normalizadas.
+  * Configuración del pool de trabajadores multihilo (`threads` / `set_threads`) y modo monohilo.
+  * Selección y validación del motor opcional `async-http` (`uvloop` y `httptools` en entornos compatibles).
   * Formateo estricto de terminadores de línea CRLF (`\r\n`) conforme a RFC 7230.
   * Cabeceras de control de acceso CORS según estándares W3C.
   * Mapeo de parámetros nombrados en URLs inmune al orden de envío.
@@ -334,10 +353,10 @@ python tests/run_tests.py
   * Captura de variables en la URL (`/recurso/{id}` y anidadas `/catalogo/{categoria}/{item_id}`).
   * Decoradores canónicos `@router.get`, `@router.post`, `@router.put`, etc.
   * Canalización de middlewares con soporte de cortocircuito temprano y enriquecimiento de respuestas.
-* **Persistencia y reflexión:**
-  * Soporte nativo para SQLite y SQLite en memoria (`sqlite:///:memory:`).
+* **Persistencia, seguridad por hilo y reflexión:**
+  * Soporte nativo para SQLite y SQLite en memoria (`sqlite:///:memory:`), y codificación segura de credenciales MySQL.
   * Validación de tipos nativos y mapeo bidireccional de esquemas SQL.
-  * Pruebas CRUD completas sobre bases de datos reflectadas.
+  * Ciclo de vida CRUD completo, reutilización segura de sentencias, llaves foráneas e integridad de parámetros en actualizaciones (`ThreadSafeSession`).
 
 ---
 
