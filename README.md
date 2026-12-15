@@ -415,7 +415,7 @@ Este proyecto es el resultado del trabajo de investigación y desarrollo cientí
 | **Dr. Herman Geovany Ayala Zúñiga** | Director / asesor de investigación y representante común | Universidad Autónoma de Sinaloa (FIM) |
 | **Ing. Jesús Emmanuel Hernández Sinsel** | Desarrollador principal y autor sustentante | Universidad Autónoma de Sinaloa (FIM) |
 | **Dr. Yobani Martínez Ramírez** | Profesor investigador / codirector de tesis | Universidad Autónoma de Sinaloa (FIM) |
-| **Alan David Ramírez Noriega** | Colaborador | Universidad Autónoma de Sinaloa (FIM) |
+| **Dr. Alan David Ramírez Noriega** | Colaborador | Universidad Autónoma de Sinaloa (FIM) |
 
 ---
 
